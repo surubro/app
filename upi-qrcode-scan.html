@@ -66,10 +66,10 @@ button {
 label {
     display:block;
     font-weight:bold;
-    margin:18px 0 8px;
+    margin:15px 0 8px;
 }
 
-textarea,input[type=text] {
+input[type=text], textarea {
     width:100%;
     padding:12px;
     border:1px solid #ccc;
@@ -82,15 +82,6 @@ textarea {
     resize:vertical;
 }
 
-.upi {
-    background:#f0fdf4;
-    border:1px solid #bbf7d0;
-    padding:12px;
-    border-radius:10px;
-}
-
-.upi label { margin-top:0; }
-
 .upload {
     display:block;
     text-align:center;
@@ -98,11 +89,22 @@ textarea {
     padding:12px;
     color:white;
     border-radius:8px;
-    margin-top:12px;
+    margin:12px 0;
     cursor:pointer;
 }
 
 input[type=file] { display:none; }
+
+.field {
+    background:#f8fafc;
+    padding:12px;
+    border-radius:10px;
+    margin-top:12px;
+    border:1px solid #e5e7eb;
+}
+
+.field label { margin-top:0; }
+
 </style>
 </head>
 
@@ -123,32 +125,37 @@ input[type=file] { display:none; }
 <label class="upload" for="qrFile">Upload QR Image</label>
 <input type="file" id="qrFile" accept="image/*">
 
-<div class="upi">
+<!-- NAME -->
+<div class="field">
+<label>Payee Name</label>
+<input type="text" id="name" placeholder="Name will appear here">
+<div class="buttons">
+<button class="copy" onclick="copyValue('name')">Copy Name</button>
+</div>
+</div>
+
+<!-- UPI ID -->
+<div class="field">
 <label>UPI ID</label>
 <input type="text" id="upi" placeholder="UPI ID will appear here">
-
 <div class="buttons">
-<button class="copy" onclick="copyValue('upi')">
-Copy UPI ID
-</button>
+<button class="copy" onclick="copyValue('upi')">Copy UPI ID</button>
 </div>
 </div>
 
+<!-- COMPLETE QR TEXT -->
 <label>Complete QR Text</label>
-<textarea id="result" placeholder="Scanned QR text..."></textarea>
+<textarea id="result" placeholder="QR text will appear here..."></textarea>
 
 <div class="buttons">
-<button class="copy" onclick="copyValue('result')">
-Copy QR Text
-</button>
-<button class="clear" onclick="clearAll()">
-Clear
-</button>
+<button class="copy" onclick="copyValue('result')">Copy QR Text</button>
+<button class="clear" onclick="clearAll()">Clear</button>
 </div>
 
 </div>
 
 <script>
+
 const scanner = new Html5Qrcode("reader");
 let scanning = false;
 
@@ -157,14 +164,20 @@ function processQR(text) {
     document.getElementById("result").value = text;
 
     let upiID = "";
+    let payeeName = "";
 
-    // Extract UPI ID from UPI QR URI
     try {
         const url = new URL(text);
+
+        // Extract UPI ID
         upiID = url.searchParams.get("pa") || "";
+
+        // Extract payee name
+        payeeName = url.searchParams.get("pn") || "";
+
     } catch(e) {}
 
-    // Fallback: detect UPI ID in plain text
+    // Fallback for plain text
     if (!upiID) {
         const match = text.match(
             /[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+/
@@ -173,19 +186,24 @@ function processQR(text) {
     }
 
     document.getElementById("upi").value = upiID;
+    document.getElementById("name").value = payeeName;
 
     document.getElementById("status").innerText =
-        upiID ? "UPI ID detected successfully!" :
         "QR scanned successfully!";
 }
 
 async function startScanner() {
+
     if (scanning) return;
 
     try {
+
         await scanner.start(
             {facingMode:"environment"},
-            {fps:10, qrbox:{width:250,height:250}},
+            {
+                fps:10,
+                qrbox:{width:250,height:250}
+            },
             text => {
                 processQR(text);
                 stopScanner();
@@ -197,22 +215,27 @@ async function startScanner() {
         document.getElementById("status").innerText = "Scanning...";
 
     } catch(e) {
+
         document.getElementById("status").innerText =
             "Camera error: " + e;
+
     }
 }
 
 async function stopScanner() {
+
     if (!scanning) return;
 
     try {
         await scanner.stop();
         scanning = false;
-        document.getElementById("status").innerText = "Camera stopped";
+        document.getElementById("status").innerText =
+            "Camera stopped";
     } catch(e) {}
 }
 
 async function copyValue(id) {
+
     const field = document.getElementById(id);
     const value = field.value.trim();
 
@@ -223,7 +246,7 @@ async function copyValue(id) {
 
     try {
         await navigator.clipboard.writeText(value);
-        alert("Copied: " + value);
+        alert("Copied successfully!");
     } catch(e) {
         field.select();
         document.execCommand("copy");
@@ -232,26 +255,38 @@ async function copyValue(id) {
 }
 
 function clearAll() {
+
+    document.getElementById("name").value = "";
     document.getElementById("upi").value = "";
     document.getElementById("result").value = "";
-    document.getElementById("status").innerText = "Ready to scan";
+
+    document.getElementById("status").innerText =
+        "Ready to scan";
 }
 
-document.getElementById("qrFile").addEventListener("change",
-async function(e) {
+document.getElementById("qrFile").addEventListener(
+"change", async function(e) {
+
     const file = e.target.files[0];
+
     if (!file) return;
 
     try {
+
         const text = await scanner.scanFile(file, true);
         processQR(text);
+
     } catch(error) {
+
         document.getElementById("status").innerText =
             "No QR code found in image";
+
     }
 
     this.value = "";
+
 });
+
 </script>
 </body>
 </html>
