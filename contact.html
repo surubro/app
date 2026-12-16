@@ -536,6 +536,15 @@
             Export VCF
           </button>
 
+          <button
+            class="btn-export"
+            id="exportBasicBtn"
+            style="background:#334155;"
+          >
+            <i class="fas fa-mobile-alt"></i>
+            Export Nokia CSV
+          </button>
+
         </div>
 
       </div>
@@ -1523,6 +1532,68 @@
 
       URL.revokeObjectURL(a.href);
 
+    };
+
+
+  /* =====================================================
+     BASIC CSV EXPORT FOR NOKIA FEATURE PHONES
+     Active contacts only: Name + Number
+  ===================================================== */
+
+  document.getElementById("exportBasicBtn")
+    .onclick = () => {
+
+      const activeContacts =
+        Object.values(contactsData)
+          .filter(c => c.archived !== true);
+
+      if (activeContacts.length === 0) {
+        return alert("No active contacts available.");
+      }
+
+      let csv = "Name,Number\\r\\n";
+
+      activeContacts.forEach(c => {
+
+        const name =
+          `${c.firstName || ""} ${c.lastName || ""}`.trim();
+
+        if (!name) return;
+
+        const numbers = [
+          c.workPhone,
+          c.homePhone
+        ].filter(Boolean);
+
+        numbers.forEach(number => {
+
+          const safeName =
+            `"${name.replace(/"/g, '""')}"`;
+
+          const safeNumber =
+            `"${String(number).replace(/"/g, '""')}"`;
+
+          csv += `${safeName},${safeNumber}\\r\\n`;
+
+        });
+
+      });
+
+      const blob = new Blob(
+        ["\\uFEFF" + csv],
+        { type: "text/csv;charset=utf-8;" }
+      );
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+
+      a.href = url;
+      a.download = "Nokia_Contacts.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      URL.revokeObjectURL(url);
     };
 
 
