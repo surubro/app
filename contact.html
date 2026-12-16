@@ -542,7 +542,7 @@
             style="background:#334155;"
           >
             <i class="fas fa-mobile-alt"></i>
-            Export Nokia CSV
+            Export Nokia VCF
           </button>
 
         </div>
@@ -1536,8 +1536,9 @@
 
 
   /* =====================================================
-     BASIC CSV EXPORT FOR NOKIA FEATURE PHONES
-     Active contacts only: Name + Number
+     NOKIA VCF EXPORT
+     Active contacts only: Name + Phone Number(s)
+     Uses vCard 2.1 for older feature-phone compatibility.
   ===================================================== */
 
   document.getElementById("exportBasicBtn")
@@ -1551,49 +1552,56 @@
         return alert("No active contacts available.");
       }
 
-      let csv = "Name,Number\\r\\n";
+      let vcf = "";
+      let exportedCount = 0;
 
       activeContacts.forEach(c => {
 
-        const name =
-          `${c.firstName || ""} ${c.lastName || ""}`.trim();
-
-        if (!name) return;
+        const firstName = String(c.firstName || "").trim();
+        const lastName = String(c.lastName || "").trim();
+        const fullName = `${firstName} ${lastName}`.trim();
 
         const numbers = [
           c.workPhone,
           c.homePhone
-        ].filter(Boolean);
+        ].filter(number => String(number || "").trim());
+
+        if (!fullName || numbers.length === 0) return;
+
+        vcf += "BEGIN:VCARD\r\n";
+        vcf += "VERSION:2.1\r\n";
+        vcf += `N:${escapeVcf(lastName)};${escapeVcf(firstName)};;;\r\n`;
+        vcf += `FN:${escapeVcf(fullName)}\r\n`;
 
         numbers.forEach(number => {
-
-          const safeName =
-            `"${name.replace(/"/g, '""')}"`;
-
-          const safeNumber =
-            `"${String(number).replace(/"/g, '""')}"`;
-
-          csv += `${safeName},${safeNumber}\\r\\n`;
-
+          vcf += `TEL;CELL:${escapeVcf(number)}\r\n`;
         });
 
+        vcf += "END:VCARD\r\n";
+        exportedCount++;
       });
 
+      if (exportedCount === 0) {
+        return alert("No contacts with a name and phone number available.");
+      }
+
       const blob = new Blob(
-        ["\\uFEFF" + csv],
-        { type: "text/csv;charset=utf-8;" }
+        [vcf],
+        { type: "text/x-vcard;charset=utf-8" }
       );
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
 
       a.href = url;
-      a.download = "Nokia_Contacts.csv";
+      a.download = "Nokia_Contacts.vcf";
       document.body.appendChild(a);
       a.click();
       a.remove();
 
       URL.revokeObjectURL(url);
+
+      alert(`${exportedCount} contacts exported as Nokia VCF.`);
     };
 
 
