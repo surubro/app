@@ -1,0 +1,279 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallpaper Maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#101114;color:white;font-family:Arial,sans-serif}
+.container{max-width:600px;margin:auto}
+h2{text-align:center}
+.panel{background:#1c1e23;padding:18px;border-radius:14px;margin-bottom:15px}
+label{display:block;margin-top:15px;color:#ccc;font-size:14px}
+input,select,button{width:100%;padding:12px;margin-top:10px;border:1px solid #444;border-radius:8px;background:#292c33;color:white;font-size:15px}
+button{background:#3478f6;border:0;font-weight:bold;cursor:pointer}
+.secondary{background:#41444d}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.preview-wrap{display:flex;justify-content:center;padding:15px;background:#090a0c;border-radius:10px}
+#preview{width:min(100%,300px);aspect-ratio:3/5;position:relative;overflow:hidden;background:#333;touch-action:none;cursor:grab}
+#preview:active{cursor:grabbing}
+#photo{position:absolute;max-width:none;max-height:none;user-select:none;pointer-events:none}
+.dimensions{text-align:center;color:#aaa;font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>📱 Wallpaper Maker</h2>
+
+<div class="panel">
+<label>Upload Image</label>
+<input type="file" id="upload" accept="image/*">
+
+<label>Resolution</label>
+<select id="preset">
+<option value="480,800">480 × 800</option>
+<option value="720,1280">720 × 1280</option>
+<option value="1080,1920">1080 × 1920</option>
+<option value="1440,2560">1440 × 2560</option>
+<option value="custom">Custom</option>
+</select>
+
+<div class="row" id="customSize" style="display:none">
+<input type="number" id="customW" value="480" min="1" max="10000" placeholder="Width">
+<input type="number" id="customH" value="800" min="1" max="10000" placeholder="Height">
+</div>
+
+<label>Zoom</label>
+<input type="range" id="zoom" min="1" max="5" step=".01" value="1">
+<div class="dimensions" id="sizeText">480 × 800 pixels</div>
+</div>
+
+<div class="panel">
+<h3>Crop Preview</h3>
+<div class="preview-wrap">
+<div id="preview">
+<img id="photo" hidden draggable="false">
+</div>
+</div>
+<div class="dimensions">Drag the image to adjust its position.</div>
+<div class="row">
+<button class="secondary" id="center">Center Image</button>
+<button class="secondary" id="reset">Reset Zoom</button>
+</div>
+</div>
+
+<div class="panel">
+<label>Export Format</label>
+<select id="format">
+<option value="image/jpeg">JPG</option>
+<option value="image/png">PNG</option>
+</select>
+<label>JPG Quality</label>
+<input type="range" id="quality" min=".5" max="1" step=".01" value=".95">
+<button id="download">⬇ Download Wallpaper</button>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const preview = $("preview");
+const photo = $("photo");
+
+let img = new Image();
+let loaded = false;
+
+let baseScale = 1;
+let scale = 1;
+let x = 0, y = 0;
+let outputW = 480, outputH = 800;
+
+let dragging = false;
+let lastX = 0, lastY = 0;
+
+function dimensions(){
+    if($("preset").value === "custom"){
+        outputW = Number($("customW").value);
+        outputH = Number($("customH").value);
+        if(!Number.isInteger(outputW) || !Number.isInteger(outputH) ||
+           outputW < 1 || outputH < 1 || outputW > 10000 || outputH > 10000)
+            throw new Error("Enter valid dimensions.");
+    }else{
+        [outputW,outputH] = $("preset").value.split(",").map(Number);
+    }
+    $("sizeText").textContent = `Output: ${outputW} × ${outputH} pixels`;
+}
+
+function clamp(){
+    const r = preview.getBoundingClientRect();
+    x = Math.min(0,Math.max(r.width-img.naturalWidth*scale,x));
+    y = Math.min(0,Math.max(r.height-img.naturalHeight*scale,y));
+}
+
+function render(){
+    if(!loaded) return;
+    clamp();
+    photo.style.width = img.naturalWidth+"px";
+    photo.style.height = img.naturalHeight+"px";
+    photo.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+}
+
+function fitImage(){
+    if(!loaded) return;
+    const r = preview.getBoundingClientRect();
+    baseScale = Math.max(r.width/img.naturalWidth,r.height/img.naturalHeight);
+    scale = baseScale * Number($("zoom").value);
+    x = (r.width-img.naturalWidth*scale)/2;
+    y = (r.height-img.naturalHeight*scale)/2;
+    render();
+}
+
+function updateResolution(){
+    try{
+        dimensions();
+        preview.style.aspectRatio = `${outputW}/${outputH}`;
+        if(loaded) fitImage();
+    }catch(e){}
+}
+
+$("upload").addEventListener("change",e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    if(!file.type.startsWith("image/")){
+        alert("Please select a valid image.");
+        return;
+    }
+
+    const url = URL.createObjectURL(file);
+    const newImg = new Image();
+
+    newImg.onload = ()=>{
+        img = newImg;
+        loaded = true;
+        photo.src = url;
+        photo.hidden = false;
+        $("zoom").value = 1;
+        fitImage();
+        URL.revokeObjectURL(url);
+    };
+
+    newImg.onerror = ()=>{
+        URL.revokeObjectURL(url);
+        alert("Unable to load image.");
+    };
+
+    newImg.src = url;
+});
+
+$("zoom").addEventListener("input",()=>{
+    if(!loaded) return;
+    const r = preview.getBoundingClientRect();
+    const cx = r.width/2, cy = r.height/2;
+    const ix = (cx-x)/scale;
+    const iy = (cy-y)/scale;
+    scale = baseScale * Number($("zoom").value);
+    x = cx-ix*scale;
+    y = cy-iy*scale;
+    render();
+});
+
+preview.addEventListener("pointerdown",e=>{
+    if(!loaded) return;
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    preview.setPointerCapture(e.pointerId);
+});
+
+preview.addEventListener("pointermove",e=>{
+    if(!dragging) return;
+    const r = preview.getBoundingClientRect();
+    x += (e.clientX-lastX)*r.width/preview.clientWidth;
+    y += (e.clientY-lastY)*r.height/preview.clientHeight;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    render();
+});
+
+preview.addEventListener("pointerup",()=>dragging=false);
+preview.addEventListener("pointercancel",()=>dragging=false);
+
+$("center").onclick=()=>{
+    if(!loaded)return;
+    const r=preview.getBoundingClientRect();
+    x=(r.width-img.naturalWidth*scale)/2;
+    y=(r.height-img.naturalHeight*scale)/2;
+    render();
+};
+
+$("reset").onclick=()=>{
+    if(!loaded)return;
+    $("zoom").value=1;
+    fitImage();
+};
+
+$("preset").addEventListener("change",()=>{
+    $("customSize").style.display=$("preset").value==="custom"?"flex":"none";
+    updateResolution();
+});
+
+$("customW").addEventListener("input",updateResolution);
+$("customH").addEventListener("input",updateResolution);
+
+$("download").onclick=()=>{
+    if(!loaded){alert("Upload an image first.");return;}
+
+    try{
+        dimensions();
+
+        const r=preview.getBoundingClientRect();
+
+        // Convert displayed crop rectangle into original image coordinates.
+        const sx=-x/scale;
+        const sy=-y/scale;
+        const sw=r.width/scale;
+        const sh=r.height/scale;
+
+        const canvas=document.createElement("canvas");
+        canvas.width=outputW;
+        canvas.height=outputH;
+
+        const ctx=canvas.getContext("2d");
+        ctx.imageSmoothingEnabled=true;
+        ctx.imageSmoothingQuality="high";
+
+        ctx.drawImage(
+            img,
+            sx,sy,sw,sh,
+            0,0,outputW,outputH
+        );
+
+        const format=$("format").value;
+
+        canvas.toBlob(blob=>{
+            if(!blob){alert("Export failed.");return;}
+
+            const url=URL.createObjectURL(blob);
+            const a=document.createElement("a");
+            a.href=url;
+            a.download=`wallpaper_${outputW}x${outputH}.${format==="image/png"?"png":"jpg"}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),3000);
+        },format,Number($("quality").value));
+
+    }catch(e){
+        alert(e.message);
+    }
+};
+
+window.addEventListener("resize",()=>{
+    if(loaded) fitImage();
+});
+</script>
+</body>
+</html>
