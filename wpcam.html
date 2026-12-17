@@ -1,217 +1,214 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QR & UPI Scanner</title>
+<title>QR Scanner - Lumia</title>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 
 <style>
-* {
-    box-sizing: border-box;
-}
-
 body {
-    font-family: Arial, sans-serif;
-    background: #f1f1f1;
+    font-family: Arial;
+    background: #eee;
+    margin: 10px;
     color: #222;
-    padding: 10px;
 }
-
 .container {
     max-width: 480px;
-    margin: 15px auto;
-    background: white;
+    margin: auto;
     padding: 15px;
-    border-radius: 8px;
+    background: white;
 }
-
-h2 {
-    text-align: center;
-}
+h2 { text-align: center; }
 
 .upload {
     display: block;
     background: #0078d7;
     color: white;
+    padding: 16px;
     text-align: center;
-    padding: 15px;
-    border-radius: 5px;
     margin: 15px 0;
-    font-size: 16px;
     cursor: pointer;
 }
+input[type=file] { display: none; }
 
-input[type=file] {
-    display: none;
+#preview {
+    display: block;
+    max-width: 100%;
+    max-height: 250px;
+    margin: 10px auto;
 }
-
 .status {
     text-align: center;
-    padding: 10px;
-    color: #555;
+    padding: 12px;
     font-size: 14px;
 }
-
 .field {
     margin-top: 15px;
-    padding: 10px;
     background: #f5f5f5;
-    border-radius: 5px;
+    padding: 10px;
 }
-
-label.title {
+label {
     display: block;
     font-weight: bold;
     margin-bottom: 8px;
 }
-
 input[type=text], textarea {
     width: 100%;
-    padding: 12px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
+    padding: 10px;
+    box-sizing: border-box;
     font-size: 15px;
 }
-
-textarea {
-    min-height: 100px;
-}
-
+textarea { height: 100px; }
 button {
-    border: none;
-    padding: 12px;
-    color: white;
-    background: #16a34a;
-    border-radius: 4px;
-    margin-top: 8px;
     width: 100%;
-    font-size: 14px;
+    padding: 12px;
+    margin-top: 8px;
+    border: 0;
+    background: #16a34a;
+    color: white;
 }
-
-.clear {
-    background: #555;
-}
-
+.clear { background: #555; }
 </style>
 </head>
 
 <body>
-
 <div class="container">
 
 <h2>QR & UPI Scanner</h2>
 
 <label class="upload" for="qrFile">
-    SELECT QR IMAGE
+SELECT QR IMAGE
 </label>
 
 <input type="file" id="qrFile" accept="image/*">
 
+<img id="preview" style="display:none;">
+
 <div class="status" id="status">
-    Select a QR code image to scan
+Ready to scan
 </div>
 
 <div class="field">
-    <label class="title">Payee Name</label>
-    <input type="text" id="name">
-    <button onclick="copyValue('name')">Copy Name</button>
+<label>Payee Name</label>
+<input type="text" id="name">
+<button onclick="copyValue('name')">Copy Name</button>
 </div>
 
 <div class="field">
-    <label class="title">UPI ID</label>
-    <input type="text" id="upi">
-    <button onclick="copyValue('upi')">Copy UPI ID</button>
+<label>UPI ID</label>
+<input type="text" id="upi">
+<button onclick="copyValue('upi')">Copy UPI ID</button>
 </div>
 
 <div class="field">
-    <label class="title">Complete QR Text</label>
-    <textarea id="result"></textarea>
-    <button onclick="copyValue('result')">Copy QR Text</button>
+<label>Complete QR Text</label>
+<textarea id="result"></textarea>
+<button onclick="copyValue('result')">Copy QR Text</button>
 </div>
 
 <button class="clear" onclick="clearAll()">CLEAR ALL</button>
 
-</div>
-
 <canvas id="canvas" style="display:none;"></canvas>
+
+</div>
 
 <script>
 
-var fileInput = document.getElementById("qrFile");
+var input = document.getElementById("qrFile");
+var statusBox = document.getElementById("status");
+var preview = document.getElementById("preview");
 
-fileInput.onchange = function() {
+input.onchange = function() {
 
-    var file = this.files[0];
-
+    var file = input.files[0];
     if (!file) return;
 
-    document.getElementById("status").innerHTML =
-        "Reading image...";
+    statusBox.innerHTML = "Loading image...";
 
-    var reader = new FileReader();
+    if (typeof jsQR !== "function") {
+        statusBox.innerHTML = "QR library not loaded. Check internet connection.";
+        return;
+    }
 
-    reader.onload = function(event) {
+    var URLObject = window.URL || window.webkitURL;
 
-        var img = new Image();
+    if (!URLObject || !URLObject.createObjectURL) {
+        statusBox.innerHTML = "Image loading not supported by this browser.";
+        return;
+    }
 
-        img.onload = function() {
+    var imageURL;
 
-            var canvas = document.getElementById("canvas");
-            var ctx = canvas.getContext("2d");
+    try {
+        imageURL = URLObject.createObjectURL(file);
+    } catch(e) {
+        statusBox.innerHTML = "Cannot open selected image.";
+        return;
+    }
 
-            canvas.width = img.width;
-            canvas.height = img.height;
+    preview.onload = function() {
 
-            ctx.drawImage(img, 0, 0);
+        statusBox.innerHTML = "Image loaded. Scanning QR...";
 
-            try {
+        var imgWidth = preview.naturalWidth || preview.width;
+        var imgHeight = preview.naturalHeight || preview.height;
 
-                var imageData = ctx.getImageData(
-                    0, 0, canvas.width, canvas.height
-                );
+        if (!imgWidth || !imgHeight) {
+            statusBox.innerHTML = "Invalid image.";
+            URLObject.revokeObjectURL(imageURL);
+            return;
+        }
 
-                var code = jsQR(
-                    imageData.data,
-                    imageData.width,
-                    imageData.height
-                );
+        var scale = Math.min(1, 1200 / Math.max(imgWidth, imgHeight));
 
-                if (code) {
-                    processQR(code.data);
-                } else {
-                    document.getElementById("status").innerHTML =
-                        "QR code not found. Try another image.";
-                }
+        var width = Math.round(imgWidth * scale);
+        var height = Math.round(imgHeight * scale);
 
-            } catch(e) {
+        var canvas = document.getElementById("canvas");
+        var ctx = canvas.getContext("2d");
 
-                document.getElementById("status").innerHTML =
-                    "Unable to read this image.";
+        canvas.width = width;
+        canvas.height = height;
 
+        try {
+
+            ctx.drawImage(preview, 0, 0, width, height);
+
+            var data = ctx.getImageData(0, 0, width, height);
+
+            var code = jsQR(
+                data.data,
+                data.width,
+                data.height
+            );
+
+            if (code) {
+                processQR(code.data);
+            } else {
+                statusBox.innerHTML =
+                    "No QR found. Try a clearer image.";
             }
 
-        };
+        } catch(e) {
 
-        img.onerror = function() {
-            document.getElementById("status").innerHTML =
-                "Cannot open this image.";
-        };
+            statusBox.innerHTML = "Scanning error: " + e.message;
 
-        img.src = event.target.result;
+        }
 
+        URLObject.revokeObjectURL(imageURL);
     };
 
-    reader.onerror = function() {
-        document.getElementById("status").innerHTML =
-            "Unable to load file.";
+    preview.onerror = function() {
+        statusBox.innerHTML = "Cannot decode this image format.";
+        URLObject.revokeObjectURL(imageURL);
     };
 
-    reader.readAsDataURL(file);
+    preview.style.display = "block";
+    preview.src = imageURL;
 
-    this.value = "";
 };
 
 
@@ -219,53 +216,39 @@ function processQR(text) {
 
     document.getElementById("result").value = text;
 
-    var upiID = "";
-    var payeeName = "";
-
+    var upi = "";
+    var name = "";
     var match;
 
     match = text.match(/[?&]pa=([^&]*)/i);
 
     if (match) {
-        upiID = decodeValue(match[1]);
+        try {
+            upi = decodeURIComponent(match[1].replace(/\+/g, " "));
+        } catch(e) {
+            upi = match[1];
+        }
     }
 
     match = text.match(/[?&]pn=([^&]*)/i);
 
     if (match) {
-        payeeName = decodeValue(match[1]);
-    }
-
-    if (!upiID) {
-
-        match = text.match(
-            /[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+/
-        );
-
-        if (match) {
-            upiID = match[0];
+        try {
+            name = decodeURIComponent(match[1].replace(/\+/g, " "));
+        } catch(e) {
+            name = match[1];
         }
     }
 
-    document.getElementById("upi").value = upiID;
-    document.getElementById("name").value = payeeName;
-
-    document.getElementById("status").innerHTML =
-        "QR scanned successfully!";
-
-}
-
-
-function decodeValue(value) {
-
-    try {
-        return decodeURIComponent(
-            value.replace(/\+/g, " ")
-        );
-    } catch(e) {
-        return value;
+    if (!upi) {
+        match = text.match(/[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+/);
+        if (match) upi = match[0];
     }
 
+    document.getElementById("upi").value = upi;
+    document.getElementById("name").value = name;
+
+    statusBox.innerHTML = "QR scanned successfully!";
 }
 
 
@@ -283,11 +266,10 @@ function copyValue(id) {
 
     try {
         document.execCommand("copy");
-        alert("Copied successfully!");
+        alert("Copied!");
     } catch(e) {
         alert("Please copy manually.");
     }
-
 }
 
 
@@ -297,12 +279,11 @@ function clearAll() {
     document.getElementById("upi").value = "";
     document.getElementById("result").value = "";
 
-    document.getElementById("status").innerHTML =
-        "Select a QR code image to scan";
+    preview.style.display = "none";
 
+    statusBox.innerHTML = "Ready to scan";
 }
 
 </script>
-
 </body>
 </html>
