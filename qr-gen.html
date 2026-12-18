@@ -1,571 +1,1518 @@
 <!DOCTYPE html>
-<html lang="en" class="light">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QR Studio — Modern QR Code Creator</title>
-    <!-- Inter Font -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'system-ui', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- QRCode.js Library (supports Canvas, Margin, Colors, Error Correction) -->
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-    <style>
-        /* Custom subtle styling for range slider & color inputs */
-        input[type="color"]::-webkit-color-swatch-wrapper {
-            padding: 0;
-        }
-        input[type="color"]::-webkit-color-swatch {
-            border: none;
-            border-radius: 0.5rem;
-        }
-        .qr-canvas-container canvas {
-            max-width: 100%;
-            height: auto !important;
-            border-radius: 0.75rem;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
-            transition: all 0.25s ease;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Studio — Offline QR Code Creator</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: rgba(79, 70, 229, 0.12);
+      --danger-soft: rgba(225, 29, 72, 0.1);
+      --danger: #e11d48;
+      --success: #10b981;
+      --shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    html.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #283548;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --primary-soft: rgba(99, 102, 241, 0.18);
+      --danger-soft: rgba(244, 63, 94, 0.16);
+      --danger: #fb7185;
+      --shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.55);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.45);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    html:not(.dark) .icon-sun { display: none; }
+    html.dark .icon-moon { display: none; }
+
+    /* Main Grid */
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .preview-sticky {
+        position: static !important;
+      }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .step-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .step-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 2px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Forms */
+    .panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel.active {
+      display: flex;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 560px) {
+      .row-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 82px;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .checkbox-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Color Picker */
+    .color-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .color-box input[type="color"] {
+      width: 38px;
+      height: 32px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .color-box input[type="text"] {
+      border: none;
+      background: transparent;
+      padding: 4px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      text-transform: uppercase;
+      box-shadow: none !important;
+    }
+
+    /* Sliders */
+    .slider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 18px 0;
+    }
+
+    /* Preview Panel */
+    .preview-sticky {
+      position: sticky;
+      top: 88px;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+      display: inline-block;
+    }
+
+    .canvas-stage {
+      width: 100%;
+      min-height: 290px;
+      padding: 20px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1.5px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #qrCanvas {
+      max-width: 100%;
+      height: auto !important;
+      border-radius: 10px;
+      box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.22);
+      transition: transform 0.2s ease;
+    }
+
+    .payload-box {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .payload-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .payload-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-note {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      min-height: 16px;
+    }
+
+    .status-note.error {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    /* Buttons */
+    .actions {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.18s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.45);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 100;
+      background: var(--text);
+      color: var(--surface);
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(18px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-300 min-h-screen flex flex-col">
+<body>
 
-    <!-- Top Navigation Bar -->
-    <header class="w-full border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625h2.25v2.25H13.5v-2.25zm4.5 0h2.25v2.25H18v-2.25zm-2.25 2.25H18v2.25h-2.25v-2.25zm2.25 2.25h2.25v2.25H18v-2.25zm-4.5 0h2.25v2.25H13.5v-2.25z" />
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">QR Studio</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Fast, private, real-time generator</p>
-                </div>
-            </div>
-
-            <!-- Dark / Light Mode Toggle -->
-            <button id="themeToggle" type="button" aria-label="Toggle Dark Mode"
-                class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
-                <!-- Sun Icon -->
-                <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                <!-- Moon Icon -->
-                <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                </svg>
-            </button>
+  <!-- Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3z"></path>
+            <path d="M19 19h2v2h-2z"></path>
+            <path d="M14 20h3"></path>
+            <path d="M20 14v3"></path>
+          </svg>
         </div>
-    </header>
-
-    <!-- Main Application Grid -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
-            <!-- Left Column: Input & Customization (7 cols) -->
-            <div class="lg:col-span-7 space-y-6">
-
-                <!-- Content Type & Input Card -->
-                <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 transition-colors">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-                        <h2 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs font-bold">1</span>
-                            Enter Content
-                        </h2>
-                        <!-- Content Type Tabs -->
-                        <div class="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto" role="tablist">
-                            <button type="button" data-tab="text" class="tab-btn active px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">
-                                URL / Text
-                            </button>
-                            <button type="button" data-tab="email" class="tab-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
-                                Email
-                            </button>
-                            <button type="button" data-tab="phone" class="tab-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
-                                Phone
-                            </button>
-                            <button type="button" data-tab="wifi" class="tab-btn px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
-                                Wi-Fi
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Tab Panel: URL / Text -->
-                    <div id="panel-text" class="tab-panel space-y-3">
-                        <label for="inputText" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Website URL or Plain Text</label>
-                        <textarea id="inputText" rows="3" placeholder="https://example.com or type any text..."
-                            class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all resize-none">https://example.com</textarea>
-                    </div>
-
-                    <!-- Tab Panel: Email -->
-                    <div id="panel-email" class="tab-panel hidden space-y-4">
-                        <div>
-                            <label for="inputEmailTo" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Recipient Email</label>
-                            <input type="email" id="inputEmailTo" placeholder="name@example.com"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                        </div>
-                        <div>
-                            <label for="inputEmailSubject" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Subject (optional)</label>
-                            <input type="text" id="inputEmailSubject" placeholder="Hello!"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                        </div>
-                        <div>
-                            <label for="inputEmailBody" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Message (optional)</label>
-                            <textarea id="inputEmailBody" rows="2" placeholder="Write your message..."
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all resize-none"></textarea>
-                        </div>
-                    </div>
-
-                    <!-- Tab Panel: Phone -->
-                    <div id="panel-phone" class="tab-panel hidden space-y-3">
-                        <label for="inputPhone" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Phone Number</label>
-                        <input type="tel" id="inputPhone" placeholder="+1 234 567 8900"
-                            class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Include country code for international dialing.</p>
-                    </div>
-
-                    <!-- Tab Panel: Wi-Fi -->
-                    <div id="panel-wifi" class="tab-panel hidden space-y-4">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label for="inputWifiSsid" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Network Name (SSID)</label>
-                                <input type="text" id="inputWifiSsid" placeholder="MyHomeWiFi"
-                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                            </div>
-                            <div>
-                                <label for="inputWifiEncryption" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Security Type</label>
-                                <select id="inputWifiEncryption"
-                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                                    <option value="WPA">WPA / WPA2 / WPA3</option>
-                                    <option value="WEP">WEP</option>
-                                    <option value="nopass">None (Open)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div id="wifiPasswordWrapper">
-                            <label for="inputWifiPassword" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
-                            <input type="text" id="inputWifiPassword" placeholder="Enter Wi-Fi password"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                        </div>
-                        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                            <input type="checkbox" id="inputWifiHidden" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                            <span class="text-sm text-slate-700 dark:text-slate-300">Hidden network</span>
-                        </label>
-                    </div>
-                </section>
-
-                <!-- Customization Options Card -->
-                <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 transition-colors">
-                    <h2 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-5">
-                        <span class="w-6 h-6 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs font-bold">2</span>
-                        Customize Design
-                    </h2>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <!-- Foreground Color -->
-                        <div>
-                            <label for="fgColor" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Foreground Color</label>
-                            <div class="flex items-center gap-3 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                                <input type="color" id="fgColor" value="#0f172a" class="w-10 h-9 rounded-lg cursor-pointer bg-transparent border-0">
-                                <input type="text" id="fgColorHex" value="#0f172a" maxlength="7"
-                                    class="w-full bg-transparent text-sm font-mono uppercase text-slate-800 dark:text-slate-200 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <!-- Background Color -->
-                        <div>
-                            <label for="bgColor" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Background Color</label>
-                            <div class="flex items-center gap-3 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                                <input type="color" id="bgColor" value="#ffffff" class="w-10 h-9 rounded-lg cursor-pointer bg-transparent border-0">
-                                <input type="text" id="bgColorHex" value="#ffffff" maxlength="7"
-                                    class="w-full bg-transparent text-sm font-mono uppercase text-slate-800 dark:text-slate-200 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <!-- Size Selector -->
-                        <div>
-                            <label for="qrSize" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Output Resolution</label>
-                            <select id="qrSize"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                                <option value="200">200 × 200 px (Small)</option>
-                                <option value="300" selected>300 × 300 px (Standard)</option>
-                                <option value="400">400 × 400 px (Large)</option>
-                                <option value="500">500 × 500 px (High-Res)</option>
-                            </select>
-                        </div>
-
-                        <!-- Error Correction Level -->
-                        <div>
-                            <label for="errorLevel" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Error Correction</label>
-                            <select id="errorLevel"
-                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                                <option value="L">L — Low (7% recovery)</option>
-                                <option value="M" selected>M — Medium (15% recovery)</option>
-                                <option value="Q">Q — Quartile (25% recovery)</option>
-                                <option value="H">H — High (30% recovery)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Margin / Quiet Zone Slider -->
-                    <div class="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800">
-                        <div class="flex items-center justify-between mb-2">
-                            <label for="qrMargin" class="text-sm font-medium text-slate-700 dark:text-slate-300">Quiet Zone (Margin)</label>
-                            <span id="qrMarginVal" class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400">2 modules</span>
-                        </div>
-                        <input type="range" id="qrMargin" min="0" max="6" step="1" value="2"
-                            class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
-                    </div>
-                </section>
-
-            </div>
-
-            <!-- Right Column: Live Preview & Actions (5 cols) -->
-            <div class="lg:col-span-5 lg:sticky lg:top-24">
-                <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 flex flex-col items-center transition-colors">
-                    <div class="w-full flex items-center justify-between mb-5">
-                        <h2 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            Live Preview
-                        </h2>
-                        <span id="sizeBadge" class="text-xs font-medium text-slate-500 dark:text-slate-400">300 × 300 px</span>
-                    </div>
-
-                    <!-- Preview Canvas Box -->
-                    <div class="w-full aspect-square max-w-[340px] flex items-center justify-center p-6 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 qr-canvas-container relative">
-                        <canvas id="qrCanvas"></canvas>
-                        <!-- Empty State Overlay -->
-                        <div id="emptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-100 dark:bg-slate-800 rounded-2xl">
-                            <svg class="w-12 h-12 text-slate-400 mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
-                            </svg>
-                            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Enter details to generate</p>
-                            <p class="text-xs text-slate-400 mt-1">Your QR code updates automatically.</p>
-                        </div>
-                    </div>
-
-                    <!-- Encoded Payload Preview -->
-                    <div class="w-full mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70">
-                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Encoded Data</p>
-                        <p id="payloadPreview" class="text-xs font-mono text-slate-600 dark:text-slate-300 truncate">https://example.com</p>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="w-full mt-6 space-y-3">
-                        <button id="downloadBtn" type="button"
-                            class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-md shadow-indigo-500/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                            Download PNG
-                        </button>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <button id="copyBtn" type="button"
-                                class="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                </svg>
-                                Copy Image
-                            </button>
-
-                            <button id="resetBtn" type="button"
-                                class="py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800 active:scale-[0.98] text-slate-700 dark:text-slate-200 font-medium text-sm flex items-center justify-center gap-2 transition-all">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                </svg>
-                                Clear / Reset
-                            </button>
-                        </div>
-                    </div>
-                </section>
-            </div>
+        <div>
+          <h1>QR Studio</h1>
+          <p>100% offline, self-contained generator</p>
         </div>
-    </main>
+      </div>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xl text-sm font-medium">
-        <svg id="toastIcon" class="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle Dark/Light Mode">
+        <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
         </svg>
-        <span id="toastMessage">Action completed</span>
+        <svg class="icon-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
     </div>
+  </header>
 
-    <!-- Application Logic -->
-    <script>
-        (function () {
-            // State
-            let activeTab = 'text';
-            let toastTimer = null;
+  <!-- Main Content -->
+  <main>
+    <div class="grid">
 
-            // DOM Elements
-            const htmlEl = document.documentElement;
-            const themeToggle = document.getElementById('themeToggle');
-            const tabButtons = document.querySelectorAll('.tab-btn');
-            const tabPanels = document.querySelectorAll('.tab-panel');
+      <!-- Left Column -->
+      <div class="stack">
 
-            // Inputs
-            const inputText = document.getElementById('inputText');
-            const inputEmailTo = document.getElementById('inputEmailTo');
-            const inputEmailSubject = document.getElementById('inputEmailSubject');
-            const inputEmailBody = document.getElementById('inputEmailBody');
-            const inputPhone = document.getElementById('inputPhone');
-            const inputWifiSsid = document.getElementById('inputWifiSsid');
-            const inputWifiEncryption = document.getElementById('inputWifiEncryption');
-            const inputWifiPassword = document.getElementById('inputWifiPassword');
-            const wifiPasswordWrapper = document.getElementById('wifiPasswordWrapper');
-            const inputWifiHidden = document.getElementById('inputWifiHidden');
+        <!-- Step 1: Content -->
+        <section class="card">
+          <div class="card-header">
+            <div class="step-title">
+              <span class="step-badge">1</span>
+              <span>Enter Content</span>
+            </div>
 
-            // Customization
-            const fgColor = document.getElementById('fgColor');
-            const fgColorHex = document.getElementById('fgColorHex');
-            const bgColor = document.getElementById('bgColor');
-            const bgColorHex = document.getElementById('bgColorHex');
-            const qrSize = document.getElementById('qrSize');
-            const errorLevel = document.getElementById('errorLevel');
-            const qrMargin = document.getElementById('qrMargin');
-            const qrMarginVal = document.getElementById('qrMarginVal');
+            <div class="tabs" role="tablist">
+              <button type="button" class="tab-btn active" data-tab="text" role="tab">URL / Text</button>
+              <button type="button" class="tab-btn" data-tab="email" role="tab">Email</button>
+              <button type="button" class="tab-btn" data-tab="phone" role="tab">Phone</button>
+              <button type="button" class="tab-btn" data-tab="wifi" role="tab">Wi-Fi</button>
+            </div>
+          </div>
 
-            // Preview & Actions
-            const qrCanvas = document.getElementById('qrCanvas');
-            const emptyState = document.getElementById('emptyState');
-            const payloadPreview = document.getElementById('payloadPreview');
-            const sizeBadge = document.getElementById('sizeBadge');
-            const downloadBtn = document.getElementById('downloadBtn');
-            const copyBtn = document.getElementById('copyBtn');
-            const resetBtn = document.getElementById('resetBtn');
-            const toast = document.getElementById('toast');
-            const toastMessage = document.getElementById('toastMessage');
+          <!-- URL / Text Panel -->
+          <div id="panel-text" class="panel active">
+            <div class="field">
+              <label for="inputText">Website URL or Plain Text</label>
+              <textarea id="inputText" placeholder="https://example.com or any text...">https://example.com</textarea>
+              <span class="hint">Supports UTF-8 text, emojis, and links. Empty input defaults to https://example.com.</span>
+            </div>
+          </div>
 
-            // Theme Handling
-            function initTheme() {
-                const saved = localStorage.getItem('qr-theme');
-                if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                    htmlEl.classList.add('dark');
-                }
+          <!-- Email Panel -->
+          <div id="panel-email" class="panel">
+            <div class="field">
+              <label for="inputEmailTo">Recipient Email</label>
+              <input type="email" id="inputEmailTo" placeholder="hello@example.com" />
+            </div>
+            <div class="field">
+              <label for="inputEmailSubject">Subject (optional)</label>
+              <input type="text" id="inputEmailSubject" placeholder="Quick question" />
+            </div>
+            <div class="field">
+              <label for="inputEmailBody">Message (optional)</label>
+              <textarea id="inputEmailBody" placeholder="Write your message..."></textarea>
+            </div>
+          </div>
+
+          <!-- Phone Panel -->
+          <div id="panel-phone" class="panel">
+            <div class="field">
+              <label for="inputPhone">Phone Number</label>
+              <input type="tel" id="inputPhone" placeholder="+1 234 567 8900" />
+              <span class="hint">Include country code for international dialing.</span>
+            </div>
+          </div>
+
+          <!-- Wi-Fi Panel -->
+          <div id="panel-wifi" class="panel">
+            <div class="row-2">
+              <div class="field">
+                <label for="inputWifiSsid">Network Name (SSID)</label>
+                <input type="text" id="inputWifiSsid" placeholder="MyHomeWiFi" />
+              </div>
+              <div class="field">
+                <label for="inputWifiEnc">Security Type</label>
+                <select id="inputWifiEnc">
+                  <option value="WPA">WPA / WPA2 / WPA3</option>
+                  <option value="WEP">WEP</option>
+                  <option value="nopass">None (Open)</option>
+                </select>
+              </div>
+            </div>
+            <div id="wifiPassField" class="field">
+              <label for="inputWifiPass">Password</label>
+              <input type="text" id="inputWifiPass" placeholder="Enter Wi-Fi password" />
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="inputWifiHidden" />
+              <span>Hidden network</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Step 2: Customize -->
+        <section class="card">
+          <div class="card-header">
+            <div class="step-title">
+              <span class="step-badge">2</span>
+              <span>Customize Design</span>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="fgColor">Foreground Color</label>
+              <div class="color-box">
+                <input type="color" id="fgColor" value="#0f172a" />
+                <input type="text" id="fgColorHex" value="#0F172A" maxlength="7" aria-label="Foreground color hex" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="bgColor">Background Color</label>
+              <div class="color-box">
+                <input type="color" id="bgColor" value="#ffffff" />
+                <input type="text" id="bgColorHex" value="#FFFFFF" maxlength="7" aria-label="Background color hex" />
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field" style="margin-bottom: 16px;">
+            <div class="slider-header">
+              <label for="qrSize">Output Size</label>
+              <span id="qrSizeVal" class="pill">300 × 300 px</span>
+            </div>
+            <input type="range" id="qrSize" min="160" max="512" step="8" value="300" />
+          </div>
+
+          <div class="field" style="margin-bottom: 16px;">
+            <div class="slider-header">
+              <label for="qrMargin">Margin / Quiet Zone</label>
+              <span id="qrMarginVal" class="pill">2 modules</span>
+            </div>
+            <input type="range" id="qrMargin" min="0" max="6" step="1" value="2" />
+          </div>
+
+          <div class="field">
+            <label for="errorLevel">Error Correction Level</label>
+            <select id="errorLevel">
+              <option value="L">L — Low (~7% recovery, highest capacity)</option>
+              <option value="M" selected>M — Medium (~15% recovery, balanced)</option>
+              <option value="Q">Q — Quartile (~25% recovery)</option>
+              <option value="H">H — High (~30% recovery, best durability)</option>
+            </select>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Live Preview -->
+      <div class="preview-sticky">
+        <section class="card">
+          <div class="card-header">
+            <div class="step-title">
+              <span class="live-dot"></span>
+              <span>Live Preview</span>
+            </div>
+            <span id="versionBadge" class="pill">v1</span>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="qrCanvas" width="300" height="300"></canvas>
+          </div>
+
+          <div class="payload-box">
+            <div class="payload-label">Encoded Data</div>
+            <div id="payloadPreview" class="payload-text">https://example.com</div>
+          </div>
+
+          <div id="statusNote" class="status-note"></div>
+
+          <div class="actions">
+            <button id="downloadBtn" type="button" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Download PNG
+            </button>
+
+            <div class="actions-row">
+              <button id="copyBtn" type="button" class="btn btn-secondary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                Copy Image
+              </button>
+
+              <button id="resetBtn" type="button" class="btn btn-secondary btn-danger">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="1 4 1 10 7 10"></polyline>
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+                Reset
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toastText">Done</span>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- PURE JAVASCRIPT ZERO-DEPENDENCY QR CODE ENCODER (Byte mode, v1–v10) -->
+  <!-- =================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* ------------------------------------------------------------------
+       * Galois Field GF(2^8) with primitive polynomial 0x11D (285)
+       * ------------------------------------------------------------------ */
+      const EXP = new Uint8Array(512);
+      const LOG = new Uint8Array(256);
+      (function initGF() {
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          EXP[i] = x;
+          LOG[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11d;
+        }
+        for (let i = 255; i < 512; i++) {
+          EXP[i] = EXP[i - 255];
+        }
+      })();
+
+      function gfMul(a, b) {
+        if (a === 0 || b === 0) return 0;
+        return EXP[LOG[a] + LOG[b]];
+      }
+
+      function polyMul(p, q) {
+        const res = new Uint8Array(p.length + q.length - 1);
+        for (let i = 0; i < p.length; i++) {
+          for (let j = 0; j < q.length; j++) {
+            res[i + j] ^= gfMul(p[i], q[j]);
+          }
+        }
+        return res;
+      }
+
+      function rsGeneratorPoly(degree) {
+        let g = new Uint8Array([1]);
+        for (let i = 0; i < degree; i++) {
+          g = polyMul(g, new Uint8Array([1, EXP[i]]));
+        }
+        return g;
+      }
+
+      function rsComputeRemainder(data, ecCount) {
+        const gen = rsGeneratorPoly(ecCount);
+        const buf = new Uint8Array(data.length + ecCount);
+        buf.set(data, 0);
+        for (let i = 0; i < data.length; i++) {
+          const factor = buf[i];
+          if (factor !== 0) {
+            for (let j = 0; j < gen.length; j++) {
+              buf[i + j] ^= gfMul(gen[j], factor);
             }
+          }
+        }
+        return buf.slice(data.length);
+      }
 
-            themeToggle.addEventListener('click', () => {
-                htmlEl.classList.toggle('dark');
-                localStorage.setItem('qr-theme', htmlEl.classList.contains('dark') ? 'dark' : 'light');
-            });
+      /* ------------------------------------------------------------------
+       * QR Code Version Specs (Versions 1 to 10)
+       * Each entry: [ecPerBlock, blocksG1, dataPerBlockG1, blocksG2, dataPerBlockG2]
+       * ------------------------------------------------------------------ */
+      const EC_FORMAT_BITS = { L: 1, M: 0, Q: 3, H: 2 };
 
-            // Toast Notification Helper
-            function showToast(message) {
-                toastMessage.textContent = message;
-                toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
-                clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => {
-                    toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
-                }, 2600);
+      const VERSION_SPECS = {
+        1:  { L: [7,  1, 19, 0, 0], M: [10, 1, 16, 0, 0], Q: [13, 1, 13, 0, 0], H: [17, 1, 9,  0, 0] },
+        2:  { L: [10, 1, 34, 0, 0], M: [16, 1, 28, 0, 0], Q: [22, 1, 22, 0, 0], H: [28, 1, 16, 0, 0] },
+        3:  { L: [15, 1, 55, 0, 0], M: [26, 1, 44, 0, 0], Q: [18, 2, 17, 0, 0], H: [22, 2, 13, 0, 0] },
+        4:  { L: [20, 1, 80, 0, 0], M: [18, 2, 32, 0, 0], Q: [26, 2, 24, 0, 0], H: [16, 4, 9,  0, 0] },
+        5:  { L: [26, 1, 108, 0, 0], M: [24, 2, 43, 0, 0], Q: [18, 2, 15, 2, 16], H: [22, 2, 11, 2, 12] },
+        6:  { L: [18, 2, 68, 0, 0], M: [16, 4, 27, 0, 0], Q: [24, 4, 19, 0, 0], H: [28, 4, 15, 0, 0] },
+        7:  { L: [20, 2, 78, 0, 0], M: [18, 4, 31, 0, 0], Q: [18, 2, 14, 4, 15], H: [26, 4, 13, 1, 14] },
+        8:  { L: [24, 2, 97, 0, 0], M: [22, 2, 38, 2, 39], Q: [22, 4, 18, 2, 19], H: [26, 4, 14, 2, 15] },
+        9:  { L: [30, 2, 116, 0, 0], M: [22, 3, 36, 2, 37], Q: [20, 4, 16, 4, 17], H: [24, 4, 12, 4, 13] },
+        10: { L: [18, 2, 68, 2, 69], M: [26, 4, 43, 1, 44], Q: [24, 6, 19, 2, 20], H: [28, 6, 15, 2, 16] }
+      };
+
+      const ALIGNMENT_CENTERS = {
+        1: [],
+        2: [6, 18],
+        3: [6, 22],
+        4: [6, 26],
+        5: [6, 30],
+        6: [6, 34],
+        7: [6, 22, 38],
+        8: [6, 24, 42],
+        9: [6, 26, 46],
+        10: [6, 28, 50]
+      };
+
+      function getDataCapacityBytes(version, ecLevel) {
+        const [, b1, d1, b2, d2] = VERSION_SPECS[version][ecLevel];
+        return b1 * d1 + b2 * d2;
+      }
+
+      function utf8Bytes(str) {
+        if (typeof TextEncoder !== "undefined") {
+          return new TextEncoder().encode(str);
+        }
+        const out = [];
+        for (let i = 0; i < str.length; i++) {
+          let c = str.charCodeAt(i);
+          if (c < 0x80) out.push(c);
+          else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+          else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+        }
+        return new Uint8Array(out);
+      }
+
+      function chooseVersion(byteLen, ecLevel) {
+        for (let v = 1; v <= 10; v++) {
+          const cap = getDataCapacityBytes(v, ecLevel);
+          const countBits = v <= 9 ? 8 : 16;
+          const neededBits = 4 + countBits + byteLen * 8;
+          if (neededBits <= cap * 8) return v;
+        }
+        return null;
+      }
+
+      /* ------------------------------------------------------------------
+       * Bit Buffer
+       * ------------------------------------------------------------------ */
+      class BitBuffer {
+        constructor() {
+          this.bits = [];
+        }
+        put(val, len) {
+          for (let i = len - 1; i >= 0; i--) {
+            this.bits.push((val >>> i) & 1);
+          }
+        }
+        get length() {
+          return this.bits.length;
+        }
+        toBytes() {
+          const len = Math.ceil(this.bits.length / 8);
+          const out = new Uint8Array(len);
+          for (let i = 0; i < this.bits.length; i++) {
+            out[i >> 3] |= this.bits[i] << (7 - (i & 7));
+          }
+          return out;
+        }
+      }
+
+      /* ------------------------------------------------------------------
+       * Build Codewords with Reed-Solomon ECC & Block Interleaving
+       * ------------------------------------------------------------------ */
+      function buildCodewords(bytes, version, ecLevel) {
+        const [ecPerBlock, b1, d1, b2, d2] = VERSION_SPECS[version][ecLevel];
+        const totalDataBytes = b1 * d1 + b2 * d2;
+        const countBits = version <= 9 ? 8 : 16;
+
+        const bb = new BitBuffer();
+        bb.put(0b0100, 4); // Byte mode indicator
+        bb.put(bytes.length, countBits);
+        for (let i = 0; i < bytes.length; i++) {
+          bb.put(bytes[i], 8);
+        }
+
+        // Terminator (up to 4 zero bits)
+        const maxBits = totalDataBytes * 8;
+        const termLen = Math.min(4, maxBits - bb.length);
+        bb.put(0, termLen);
+
+        // Pad to byte boundary
+        while (bb.length % 8 !== 0) bb.put(0, 1);
+
+        // Pad alternating 0xEC, 0x11
+        let padByte = 0xec;
+        while (bb.length < maxBits) {
+          bb.put(padByte, 8);
+          padByte = padByte === 0xec ? 0x11 : 0xec;
+        }
+
+        const data = bb.toBytes();
+        const dataBlocks = [];
+        const ecBlocks = [];
+        let offset = 0;
+
+        for (let i = 0; i < b1; i++) {
+          const block = data.slice(offset, offset + d1);
+          offset += d1;
+          dataBlocks.push(block);
+          ecBlocks.push(rsComputeRemainder(block, ecPerBlock));
+        }
+        for (let i = 0; i < b2; i++) {
+          const block = data.slice(offset, offset + d2);
+          offset += d2;
+          dataBlocks.push(block);
+          ecBlocks.push(rsComputeRemainder(block, ecPerBlock));
+        }
+
+        const result = [];
+        const maxDataLen = Math.max(d1, d2);
+        for (let i = 0; i < maxDataLen; i++) {
+          for (let b = 0; b < dataBlocks.length; b++) {
+            if (i < dataBlocks[b].length) result.push(dataBlocks[b][i]);
+          }
+        }
+        for (let i = 0; i < ecPerBlock; i++) {
+          for (let b = 0; b < ecBlocks.length; b++) {
+            result.push(ecBlocks[b][i]);
+          }
+        }
+        return new Uint8Array(result);
+      }
+
+      /* ------------------------------------------------------------------
+       * BCH Helpers for Format & Version Information
+       * ------------------------------------------------------------------ */
+      function computeFormatBits(ecLevel, mask) {
+        const data = (EC_FORMAT_BITS[ecLevel] << 3) | mask;
+        let rem = data << 10;
+        for (let i = 14; i >= 10; i--) {
+          if ((rem >>> i) & 1) rem ^= 0x537 << (i - 10);
+        }
+        return ((data << 10) | rem) ^ 0x5412;
+      }
+
+      function computeVersionBits(version) {
+        let rem = version << 12;
+        for (let i = 17; i >= 12; i--) {
+          if ((rem >>> i) & 1) rem ^= 0x1f25 << (i - 12);
+        }
+        return (version << 12) | rem;
+      }
+
+      /* ------------------------------------------------------------------
+       * Matrix Construction
+       * ------------------------------------------------------------------ */
+      function createMatrix(size) {
+        const modules = Array.from({ length: size }, () => new Uint8Array(size));
+        const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+        return { size, modules, isFunc };
+      }
+
+      function setFuncModule(m, r, c, dark) {
+        m.modules[r][c] = dark ? 1 : 0;
+        m.isFunc[r][c] = 1;
+      }
+
+      function drawFinder(m, row, col) {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const r = row + dr;
+            const c = col + dc;
+            if (r < 0 || r >= m.size || c < 0 || c >= m.size) continue;
+            const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+            const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+            const inCenter = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+            setFuncModule(m, r, c, inOuter && (onBorder || inCenter));
+          }
+        }
+      }
+
+      function drawAlignment(m, rCenter, cCenter) {
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            const dist = Math.max(Math.abs(dr), Math.abs(dc));
+            setFuncModule(m, rCenter + dr, cCenter + dc, dist !== 1);
+          }
+        }
+      }
+
+      function drawFunctionPatterns(m, version) {
+        const s = m.size;
+        drawFinder(m, 0, 0);
+        drawFinder(m, 0, s - 7);
+        drawFinder(m, s - 7, 0);
+
+        // Timing patterns
+        for (let i = 8; i < s - 8; i++) {
+          setFuncModule(m, 6, i, i % 2 === 0);
+          setFuncModule(m, i, 6, i % 2 === 0);
+        }
+
+        // Alignment patterns
+        const centers = ALIGNMENT_CENTERS[version];
+        for (let i = 0; i < centers.length; i++) {
+          for (let j = 0; j < centers.length; j++) {
+            const isTopLeft = i === 0 && j === 0;
+            const isTopRight = i === 0 && j === centers.length - 1;
+            const isBottomLeft = i === centers.length - 1 && j === 0;
+            if (!isTopLeft && !isTopRight && !isBottomLeft) {
+              drawAlignment(m, centers[i], centers[j]);
             }
+          }
+        }
 
-            // Tab Switching
-            tabButtons.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    activeTab = btn.dataset.tab;
-                    tabButtons.forEach(b => {
-                        b.classList.remove('active', 'bg-white', 'dark:bg-slate-700', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm');
-                        b.classList.add('text-slate-600', 'dark:text-slate-400');
-                    });
-                    btn.classList.add('active', 'bg-white', 'dark:bg-slate-700', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm');
-                    btn.classList.remove('text-slate-600', 'dark:text-slate-400');
+        // Dark module
+        setFuncModule(m, 4 * version + 9, 8, true);
 
-                    tabPanels.forEach(panel => panel.classList.add('hidden'));
-                    document.getElementById(`panel-${activeTab}`).classList.remove('hidden');
+        // Reserve format info areas
+        for (let i = 0; i <= 8; i++) {
+          if (!m.isFunc[8][i]) setFuncModule(m, 8, i, false);
+          if (!m.isFunc[i][8]) setFuncModule(m, i, 8, false);
+        }
+        for (let i = s - 8; i < s; i++) {
+          if (!m.isFunc[8][i]) setFuncModule(m, 8, i, false);
+          if (!m.isFunc[i][8]) setFuncModule(m, i, 8, false);
+        }
 
-                    generateQR();
-                });
-            });
+        // Version info (v7+)
+        if (version >= 7) {
+          const vBits = computeVersionBits(version);
+          for (let i = 0; i < 18; i++) {
+            const dark = ((vBits >>> i) & 1) === 1;
+            const a = s - 11 + (i % 3);
+            const b = Math.floor(i / 3);
+            setFuncModule(m, a, b, dark);
+            setFuncModule(m, b, a, dark);
+          }
+        }
+      }
 
-            // Toggle Wi-Fi password visibility based on encryption type
-            inputWifiEncryption.addEventListener('change', () => {
-                wifiPasswordWrapper.classList.toggle('hidden', inputWifiEncryption.value === 'nopass');
-                generateQR();
-            });
+      function drawFormatInfo(m, ecLevel, mask) {
+        const s = m.size;
+        const bits = computeFormatBits(ecLevel, mask);
 
-            // Escape special characters for Wi-Fi QR specification
-            function escapeWifi(str) {
-                return str.replace(/([\\;,:"])/g, '\\$1');
+        for (let i = 0; i <= 5; i++) setFuncModule(m, 8, i, ((bits >>> i) & 1) === 1);
+        setFuncModule(m, 8, 7, ((bits >>> 6) & 1) === 1);
+        setFuncModule(m, 8, 8, ((bits >>> 7) & 1) === 1);
+        setFuncModule(m, 7, 8, ((bits >>> 8) & 1) === 1);
+        for (let i = 9; i < 15; i++) setFuncModule(m, 14 - i, 8, ((bits >>> i) & 1) === 1);
+
+        for (let i = 0; i < 8; i++) setFuncModule(m, s - 1 - i, 8, ((bits >>> i) & 1) === 1);
+        for (let i = 8; i < 15; i++) setFuncModule(m, 8, s - 15 + i, ((bits >>> i) & 1) === 1);
+        setFuncModule(m, s - 8, 8, true);
+      }
+
+      function placeDataBits(m, codewords) {
+        const s = m.size;
+        let bitIdx = 0;
+        const totalBits = codewords.length * 8;
+        let upward = true;
+
+        for (let right = s - 1; right >= 1; right -= 2) {
+          if (right === 6) right = 5;
+          for (let step = 0; step < s; step++) {
+            const r = upward ? s - 1 - step : step;
+            for (let j = 0; j < 2; j++) {
+              const c = right - j;
+              if (!m.isFunc[r][c]) {
+                let dark = 0;
+                if (bitIdx < totalBits) {
+                  dark = (codewords[bitIdx >> 3] >>> (7 - (bitIdx & 7))) & 1;
+                  bitIdx++;
+                }
+                m.modules[r][c] = dark;
+              }
             }
+          }
+          upward = !upward;
+        }
+      }
 
-            // Build QR Payload based on active tab
-            function buildPayload() {
-                if (activeTab === 'text') {
-                    return inputText.value.trim();
-                }
-                if (activeTab === 'email') {
-                    const to = inputEmailTo.value.trim();
-                    if (!to) return '';
-                    const params = new URLSearchParams();
-                    if (inputEmailSubject.value.trim()) params.set('subject', inputEmailSubject.value.trim());
-                    if (inputEmailBody.value.trim()) params.set('body', inputEmailBody.value.trim());
-                    const query = params.toString();
-                    return `mailto:${to}${query ? '?' + query : ''}`;
-                }
-                if (activeTab === 'phone') {
-                    const phone = inputPhone.value.trim();
-                    return phone ? `tel:${phone}` : '';
-                }
-                if (activeTab === 'wifi') {
-                    const ssid = inputWifiSsid.value.trim();
-                    if (!ssid) return '';
-                    const enc = inputWifiEncryption.value;
-                    const pass = enc === 'nopass' ? '' : inputWifiPassword.value;
-                    const hidden = inputWifiHidden.checked ? 'true' : 'false';
-                    return `WIFI:T:${enc};S:${escapeWifi(ssid)};P:${escapeWifi(pass)};H:${hidden};;`;
-                }
-                return '';
+      function maskCondition(mask, r, c) {
+        switch (mask) {
+          case 0: return (r + c) % 2 === 0;
+          case 1: return r % 2 === 0;
+          case 2: return c % 3 === 0;
+          case 3: return (r + c) % 3 === 0;
+          case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+          case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+          case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+          case 7: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+          default: return false;
+        }
+      }
+
+      function applyMask(m, mask) {
+        const s = m.size;
+        for (let r = 0; r < s; r++) {
+          for (let c = 0; c < s; c++) {
+            if (!m.isFunc[r][c] && maskCondition(mask, r, c)) {
+              m.modules[r][c] ^= 1;
             }
+          }
+        }
+      }
 
-            // Render QR Code
-            function generateQR() {
-                const payload = buildPayload();
-                const size = parseInt(qrSize.value, 10);
-                const margin = parseInt(qrMargin.value, 10);
-                const level = errorLevel.value;
-                const dark = fgColor.value;
-                const light = bgColor.value;
+      function calcPenalty(m) {
+        const s = m.size;
+        let penalty = 0;
 
-                sizeBadge.textContent = `${size} × ${size} px`;
-                qrMarginVal.textContent = `${margin} module${margin === 1 ? '' : 's'}`;
-                payloadPreview.textContent = payload || '—';
+        // Rule 1: Runs of 5+ same color
+        for (let r = 0; r < s; r++) {
+          let run = 1;
+          for (let c = 1; c < s; c++) {
+            if (m.modules[r][c] === m.modules[r][c - 1]) {
+              run++;
+              if (run === 5) penalty += 3;
+              else if (run > 5) penalty += 1;
+            } else run = 1;
+          }
+        }
+        for (let c = 0; c < s; c++) {
+          let run = 1;
+          for (let r = 1; r < s; r++) {
+            if (m.modules[r][c] === m.modules[r - 1][c]) {
+              run++;
+              if (run === 5) penalty += 3;
+              else if (run > 5) penalty += 1;
+            } else run = 1;
+          }
+        }
 
-                if (!payload) {
-                    qrCanvas.classList.add('opacity-0');
-                    emptyState.classList.remove('hidden');
-                    downloadBtn.disabled = true;
-                    copyBtn.disabled = true;
-                    return;
-                }
-
-                qrCanvas.classList.remove('opacity-0');
-                emptyState.classList.add('hidden');
-                downloadBtn.disabled = false;
-                copyBtn.disabled = false;
-
-                QRCode.toCanvas(qrCanvas, payload, {
-                    width: size,
-                    margin: margin,
-                    errorCorrectionLevel: level,
-                    color: {
-                        dark: dark,
-                        light: light
-                    }
-                }, function (error) {
-                    if (error) {
-                        console.error('QR generation failed:', error);
-                        showToast('Could not generate QR code');
-                    }
-                });
+        // Rule 2: 2x2 blocks
+        for (let r = 0; r < s - 1; r++) {
+          for (let c = 0; c < s - 1; c++) {
+            const v = m.modules[r][c];
+            if (v === m.modules[r][c + 1] && v === m.modules[r + 1][c] && v === m.modules[r + 1][c + 1]) {
+              penalty += 3;
             }
+          }
+        }
 
-            // Sync Color Picker and Hex Input
-            function bindColorPair(picker, hexInput) {
-                picker.addEventListener('input', () => {
-                    hexInput.value = picker.value;
-                    generateQR();
-                });
-                hexInput.addEventListener('input', () => {
-                    const val = hexInput.value.trim();
-                    if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
-                        picker.value = val;
-                        generateQR();
-                    }
-                });
+        // Rule 4: Dark balance
+        let darkCount = 0;
+        for (let r = 0; r < s; r++) {
+          for (let c = 0; c < s; c++) {
+            darkCount += m.modules[r][c];
+          }
+        }
+        const total = s * s;
+        const k = Math.floor(Math.abs(darkCount * 20 - total * 10) / total);
+        penalty += k * 10;
+
+        return penalty;
+      }
+
+      function encodeQR(text, ecLevel) {
+        const bytes = utf8Bytes(text);
+        const version = chooseVersion(bytes.length, ecLevel);
+        if (!version) {
+          throw new Error("Input is too long for QR Version 10 at error correction level " + ecLevel + ".");
+        }
+        const size = version * 4 + 17;
+        const codewords = buildCodewords(bytes, version, ecLevel);
+
+        let bestMatrix = null;
+        let bestPenalty = Infinity;
+
+        for (let mask = 0; mask < 8; mask++) {
+          const m = createMatrix(size);
+          drawFunctionPatterns(m, version);
+          placeDataBits(m, codewords);
+          applyMask(m, mask);
+          drawFormatInfo(m, ecLevel, mask);
+          const p = calcPenalty(m);
+          if (p < bestPenalty) {
+            bestPenalty = p;
+            bestMatrix = m;
+          }
+        }
+
+        return { version, size, modules: bestMatrix.modules };
+      }
+
+      function renderQRToCanvas(canvas, qr, options) {
+        const pixelSize = options.size;
+        const margin = options.margin;
+        const fg = options.fgColor;
+        const bg = options.bgColor;
+
+        const totalModules = qr.size + margin * 2;
+        const scale = pixelSize / totalModules;
+
+        canvas.width = pixelSize;
+        canvas.height = pixelSize;
+
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, pixelSize, pixelSize);
+
+        ctx.fillStyle = fg;
+        for (let r = 0; r < qr.size; r++) {
+          for (let c = 0; c < qr.size; c++) {
+            if (qr.modules[r][c]) {
+              const x = Math.floor((c + margin) * scale);
+              const y = Math.floor((r + margin) * scale);
+              const x2 = Math.floor((c + margin + 1) * scale);
+              const y2 = Math.floor((r + margin + 1) * scale);
+              ctx.fillRect(x, y, Math.max(1, x2 - x), Math.max(1, y2 - y));
             }
+          }
+        }
+      }
 
-            bindColorPair(fgColor, fgColorHex);
-            bindColorPair(bgColor, bgColorHex);
+      /* ------------------------------------------------------------------
+       * UI Controller
+       * ------------------------------------------------------------------ */
+      const DEFAULT_URL = "https://example.com";
+      let activeTab = "text";
+      let toastTimer = null;
 
-            // Live Input Listeners
-            [
-                inputText, inputEmailTo, inputEmailSubject, inputEmailBody,
-                inputPhone, inputWifiSsid, inputWifiPassword, inputWifiHidden,
-                qrSize, errorLevel, qrMargin
-            ].forEach(el => {
-                el.addEventListener('input', generateQR);
-                el.addEventListener('change', generateQR);
-            });
+      const htmlEl = document.documentElement;
+      const themeToggle = document.getElementById("themeToggle");
+      const tabButtons = document.querySelectorAll(".tab-btn");
+      const panels = document.querySelectorAll(".panel");
 
-            // Download PNG
-            downloadBtn.addEventListener('click', () => {
-                const payload = buildPayload();
-                if (!payload) return;
-                const link = document.createElement('a');
-                link.download = `qr-code-${activeTab}-${Date.now()}.png`;
-                link.href = qrCanvas.toDataURL('image/png');
-                link.click();
-                showToast('PNG downloaded!');
-            });
+      const inputText = document.getElementById("inputText");
+      const inputEmailTo = document.getElementById("inputEmailTo");
+      const inputEmailSubject = document.getElementById("inputEmailSubject");
+      const inputEmailBody = document.getElementById("inputEmailBody");
+      const inputPhone = document.getElementById("inputPhone");
+      const inputWifiSsid = document.getElementById("inputWifiSsid");
+      const inputWifiEnc = document.getElementById("inputWifiEnc");
+      const inputWifiPass = document.getElementById("inputWifiPass");
+      const wifiPassField = document.getElementById("wifiPassField");
+      const inputWifiHidden = document.getElementById("inputWifiHidden");
 
-            // Copy Image to Clipboard
-            copyBtn.addEventListener('click', async () => {
-                const payload = buildPayload();
-                if (!payload) return;
-                try {
-                    qrCanvas.toBlob(async (blob) => {
-                        if (!blob) throw new Error('Blob creation failed');
-                        if (navigator.clipboard && window.ClipboardItem) {
-                            await navigator.clipboard.write([
-                                new ClipboardItem({ 'image/png': blob })
-                            ]);
-                            showToast('QR code copied to clipboard!');
-                        } else {
-                            showToast('Clipboard image copy not supported in this browser');
-                        }
-                    }, 'image/png');
-                } catch (err) {
-                    console.error('Copy error:', err);
-                    showToast('Failed to copy image');
-                }
-            });
+      const fgColor = document.getElementById("fgColor");
+      const fgColorHex = document.getElementById("fgColorHex");
+      const bgColor = document.getElementById("bgColor");
+      const bgColorHex = document.getElementById("bgColorHex");
+      const qrSize = document.getElementById("qrSize");
+      const qrSizeVal = document.getElementById("qrSizeVal");
+      const qrMargin = document.getElementById("qrMargin");
+      const qrMarginVal = document.getElementById("qrMarginVal");
+      const errorLevel = document.getElementById("errorLevel");
 
-            // Clear / Reset Form
-            resetBtn.addEventListener('click', () => {
-                inputText.value = '';
-                inputEmailTo.value = '';
-                inputEmailSubject.value = '';
-                inputEmailBody.value = '';
-                inputPhone.value = '';
-                inputWifiSsid.value = '';
-                inputWifiEncryption.value = 'WPA';
-                inputWifiPassword.value = '';
-                inputWifiHidden.checked = false;
-                wifiPasswordWrapper.classList.remove('hidden');
+      const qrCanvas = document.getElementById("qrCanvas");
+      const versionBadge = document.getElementById("versionBadge");
+      const payloadPreview = document.getElementById("payloadPreview");
+      const statusNote = document.getElementById("statusNote");
+      const downloadBtn = document.getElementById("downloadBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const toast = document.getElementById("toast");
+      const toastText = document.getElementById("toastText");
 
-                fgColor.value = '#0f172a';
-                fgColorHex.value = '#0f172a';
-                bgColor.value = '#ffffff';
-                bgColorHex.value = '#ffffff';
-                qrSize.value = '300';
-                errorLevel.value = 'M';
-                qrMargin.value = '2';
+      function showToast(msg) {
+        toastText.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+      }
 
-                generateQR();
-                showToast('Form cleared');
-            });
+      // Theme
+      try {
+        const savedTheme = localStorage.getItem("qr-studio-theme");
+        if (savedTheme === "dark" || (!savedTheme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          htmlEl.classList.add("dark");
+        }
+      } catch (e) {}
 
-            // Initialize
-            initTheme();
-            generateQR();
-        })();
-    </script>
+      themeToggle.addEventListener("click", () => {
+        htmlEl.classList.toggle("dark");
+        try {
+          localStorage.setItem("qr-studio-theme", htmlEl.classList.contains("dark") ? "dark" : "light");
+        } catch (e) {}
+      });
+
+      // Tabs
+      tabButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeTab = btn.dataset.tab;
+          tabButtons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          panels.forEach((p) => p.classList.remove("active"));
+          document.getElementById("panel-" + activeTab).classList.add("active");
+          updateQR();
+        });
+      });
+
+      inputWifiEnc.addEventListener("change", () => {
+        wifiPassField.style.display = inputWifiEnc.value === "nopass" ? "none" : "flex";
+        updateQR();
+      });
+
+      function escapeWifi(str) {
+        return str.replace(/([\\;,:"])/g, "\\$1");
+      }
+
+      function getPayload() {
+        if (activeTab === "text") {
+          const val = inputText.value.trim();
+          return { text: val || DEFAULT_URL, isFallback: !val };
+        }
+        if (activeTab === "email") {
+          const to = inputEmailTo.value.trim();
+          if (!to) return { text: DEFAULT_URL, isFallback: true };
+          const params = [];
+          const sub = inputEmailSubject.value.trim();
+          const body = inputEmailBody.value.trim();
+          if (sub) params.push("subject=" + encodeURIComponent(sub));
+          if (body) params.push("body=" + encodeURIComponent(body));
+          return { text: "mailto:" + to + (params.length ? "?" + params.join("&") : ""), isFallback: false };
+        }
+        if (activeTab === "phone") {
+          const phone = inputPhone.value.trim();
+          if (!phone) return { text: DEFAULT_URL, isFallback: true };
+          return { text: "tel:" + phone, isFallback: false };
+        }
+        if (activeTab === "wifi") {
+          const ssid = inputWifiSsid.value.trim();
+          if (!ssid) return { text: DEFAULT_URL, isFallback: true };
+          const enc = inputWifiEnc.value;
+          const pass = enc === "nopass" ? "" : inputWifiPass.value;
+          const hidden = inputWifiHidden.checked ? "true" : "false";
+          return {
+            text: `WIFI:T:${enc};S:${escapeWifi(ssid)};P:${escapeWifi(pass)};H:${hidden};;`,
+            isFallback: false
+          };
+        }
+        return { text: DEFAULT_URL, isFallback: true };
+      }
+
+      function updateQR() {
+        const { text, isFallback } = getPayload();
+        const size = parseInt(qrSize.value, 10) || 300;
+        const margin = parseInt(qrMargin.value, 10);
+        const ec = errorLevel.value || "M";
+        const fg = fgColor.value || "#0f172a";
+        const bg = bgColor.value || "#ffffff";
+
+        qrSizeVal.textContent = `${size} × ${size} px`;
+        qrMarginVal.textContent = `${margin} module${margin === 1 ? "" : "s"}`;
+        payloadPreview.textContent = text;
+        statusNote.classList.remove("error");
+
+        try {
+          const qr = encodeQR(text, ec);
+          renderQRToCanvas(qrCanvas, qr, { size, margin, fgColor: fg, bgColor: bg });
+          versionBadge.textContent = `v${qr.version} · ${qr.size}×${qr.size}`;
+          statusNote.textContent = isFallback ? "Showing default preview (https://example.com) until you enter content." : "";
+        } catch (err) {
+          statusNote.classList.add("error");
+          statusNote.textContent = err && err.message ? err.message : "Could not encode QR code.";
+        }
+      }
+
+      // Sync color inputs
+      function bindColor(picker, hexInput) {
+        picker.addEventListener("input", () => {
+          hexInput.value = picker.value.toUpperCase();
+          updateQR();
+        });
+        hexInput.addEventListener("input", () => {
+          const val = hexInput.value.trim();
+          if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+            picker.value = val;
+            updateQR();
+          }
+        });
+      }
+      bindColor(fgColor, fgColorHex);
+      bindColor(bgColor, bgColorHex);
+
+      // Live updates
+      [
+        inputText, inputEmailTo, inputEmailSubject, inputEmailBody,
+        inputPhone, inputWifiSsid, inputWifiPass, inputWifiHidden,
+        qrSize, qrMargin, errorLevel
+      ].forEach((el) => {
+        el.addEventListener("input", updateQR);
+        el.addEventListener("change", updateQR);
+      });
+
+      // Download PNG
+      downloadBtn.addEventListener("click", () => {
+        try {
+          const dataUrl = qrCanvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = `qr-studio-${activeTab}-${Date.now()}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast("PNG downloaded!");
+        } catch (err) {
+          showToast("Download failed in this browser context.");
+        }
+      });
+
+      // Copy Image to Clipboard (with fallback message)
+      copyBtn.addEventListener("click", () => {
+        try {
+          if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+            showToast("Clipboard image copy is blocked or unsupported here. Use Download PNG.");
+            return;
+          }
+          qrCanvas.toBlob(async (blob) => {
+            if (!blob) {
+              showToast("Could not create image blob.");
+              return;
+            }
+            try {
+              await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+              showToast("QR image copied to clipboard!");
+            } catch (err) {
+              showToast("Clipboard access blocked by sandbox. Please use Download PNG.");
+            }
+          }, "image/png");
+        } catch (err) {
+          showToast("Clipboard unavailable. Please use Download PNG.");
+        }
+      });
+
+      // Reset
+      resetBtn.addEventListener("click", () => {
+        inputText.value = DEFAULT_URL;
+        inputEmailTo.value = "";
+        inputEmailSubject.value = "";
+        inputEmailBody.value = "";
+        inputPhone.value = "";
+        inputWifiSsid.value = "";
+        inputWifiEnc.value = "WPA";
+        inputWifiPass.value = "";
+        inputWifiHidden.checked = false;
+        wifiPassField.style.display = "flex";
+
+        fgColor.value = "#0f172a";
+        fgColorHex.value = "#0F172A";
+        bgColor.value = "#ffffff";
+        bgColorHex.value = "#FFFFFF";
+        qrSize.value = "300";
+        qrMargin.value = "2";
+        errorLevel.value = "M";
+
+        updateQR();
+        showToast("Settings reset to default");
+      });
+
+      // Initial render
+      updateQR();
+    })();
+  </script>
 </body>
 </html>
